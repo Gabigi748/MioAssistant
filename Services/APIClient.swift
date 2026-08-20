@@ -54,7 +54,8 @@ final class APIClient: @unchecked Sendable {
                              method: Method,
                              query: [URLQueryItem] = [],
                              body: Data? = nil,
-                             contentType: String? = "application/json") -> URLRequest? {
+                             contentType: String? = "application/json",
+                             timeout: TimeInterval? = nil) -> URLRequest? {
         guard var comps = URLComponents(url: baseURL.appendingPathComponent(path),
                                         resolvingAgainstBaseURL: false) else {
             return nil
@@ -66,6 +67,11 @@ final class APIClient: @unchecked Sendable {
         req.httpMethod = method.rawValue
         req.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
         if let contentType { req.setValue(contentType, forHTTPHeaderField: "Content-Type") }
+        // Default URLSession request timeout is 60s, which is too short for the
+        // OCR chat round-trip (upload → gateway → model can take minutes; the
+        // backend itself waits up to 600s). Callers pass a longer timeout for
+        // those slow endpoints so the App doesn't give up while the server works.
+        if let timeout { req.timeoutInterval = timeout }
         req.httpBody = body
         return req
     }
@@ -154,7 +160,8 @@ final class APIClient: @unchecked Sendable {
     func sendChat(messages: [ChatWireMessage], user: String = ChatRequest.appUser) async throws -> String {
         let payload = ChatRequest(messages: messages, user: user)
         let body = try encoder.encode(payload)
-        guard let req = makeRequest(path: "/api/gateway/chat", method: .post, body: body) else {
+        // 3-minute timeout: OCR/chat completions can be slow (model latency).
+        guard let req = makeRequest(path: "/api/gateway/chat", method: .post, body: body, timeout: 180) else {
             throw APIError.invalidURL
         }
         let data = try await perform(req)
@@ -187,7 +194,8 @@ final class APIClient: @unchecked Sendable {
         guard let req = makeRequest(path: "/api/chat-upload",
                                     method: .post,
                                     body: body,
-                                    contentType: "multipart/form-data; boundary=\(boundary)") else {
+                                    contentType: "multipart/form-data; boundary=\(boundary)",
+                                    timeout: 120) else {
             throw APIError.invalidURL
         }
         let data = try await perform(req)

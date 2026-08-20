@@ -60,17 +60,23 @@ struct ScheduleView: View {
             }
             .onChange(of: ocrPhotoItem) { newItem in
                 guard let newItem else { return }
+                // Present the sheet FIRST so the upload/recognizing progress is
+                // visible immediately, then run recognition. Otherwise the
+                // picker just closes and the screen looks frozen for the whole
+                // (potentially minute-long) OCR round-trip.
+                ocrService.reset()
+                showOCRResults = true
                 Task {
-                    if let data = try? await newItem.loadTransferable(type: Data.self) {
-                        await ocrService.recognize(imageData: data)
-                        showOCRResults = true
+                    guard let data = try? await newItem.loadTransferable(type: Data.self) else {
+                        ocrService.failWith("無法讀取所選圖片")
+                        ocrPhotoItem = nil
+                        return
                     }
+                    await ocrService.recognize(imageData: data)
                     ocrPhotoItem = nil
                 }
             }
             .sheet(isPresented: $showOCRResults) {
-                ocrService.reset()
-            } content: {
                 ScheduleOCRResultSheet(ocrService: ocrService) { courses in
                     importCourses(courses)
                 }

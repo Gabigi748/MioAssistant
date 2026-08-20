@@ -104,6 +104,13 @@ final class ScheduleOCRService: ObservableObject {
         recognizedCourses = []
     }
 
+    /// Put the service into an error state (used by callers, e.g. when the
+    /// picked image can't be read before recognition even starts).
+    func failWith(_ message: String) {
+        status = .error(message)
+        recognizedCourses = []
+    }
+
     /// Toggle selection for a specific course.
     func toggleSelection(id: String) {
         guard let index = recognizedCourses.firstIndex(where: { $0.id == id }) else { return }

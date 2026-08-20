@@ -9,6 +9,10 @@ struct ScheduleOCRResultSheet: View {
     let onImport: ([Course]) -> Void
 
     @State private var tapTrigger = 0
+    /// Seconds elapsed while uploading/recognizing, so the loading state shows
+    /// visible movement (a bare spinner can look frozen during a long wait).
+    @State private var elapsed = 0
+    private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     private var selectedCount: Int {
         ocrService.recognizedCourses.filter(\.isSelected).count
@@ -28,13 +32,25 @@ struct ScheduleOCRResultSheet: View {
                             message: "請選擇課表截圖"
                         )
                     case .uploading:
-                        LoadingView(message: "上傳圖片中…")
+                        ocrProgressView(
+                            title: "上傳圖片中…",
+                            hint: "正在把截圖傳給小澪"
+                        )
                     case .recognizing:
-                        LoadingView(message: "小澪正在辨識課表…")
+                        ocrProgressView(
+                            title: "小澪正在辨識課表…",
+                            hint: "輨識需要一點時間（最多約兩分鐘），請稍等"
+                        )
                     case .error(let msg):
                         errorView(msg)
                     case .done:
                         resultsList
+                    }
+                }
+                .onReceive(ticker) { _ in
+                    switch ocrService.status {
+                    case .uploading, .recognizing: elapsed += 1
+                    default: elapsed = 0
                     }
                 }
             }
@@ -65,6 +81,33 @@ struct ScheduleOCRResultSheet: View {
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+    }
+
+    // MARK: - OCR Progress View
+
+    /// Loading state with an elapsed-seconds counter + hint so the user sees
+    /// the app is actively working during the (possibly long) OCR round-trip.
+    private func ocrProgressView(title: String, hint: String) -> some View {
+        VStack(spacing: Spacing.lg) {
+            Spacer()
+            ProgressView()
+                .controlSize(.large)
+                .tint(Theme.accent2)
+            Text(title)
+                .font(Typography.headline())
+                .foregroundStyle(Theme.textPrimary)
+            Text(hint)
+                .font(Typography.subheadline())
+                .foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, Spacing.xxl)
+            Text("已等待 \(elapsed) 秒")
+                .font(Typography.caption())
+                .foregroundStyle(Theme.textTertiary)
+                .monospacedDigit()
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     // MARK: - Error View
