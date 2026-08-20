@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSFaceIDUsageDescription</key>
+	<string>小澪需要使用 Face ID 讓你快速安全地解鎖 App</string>
+	<key>NSCameraUsageDescription</key>
+	<string>小澪需要使用相機來拍攝課表或聊天圖片</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>小澪需要存取相簿來上傳課表或聊天圖片</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+		<string>remote-notification</string>
+	</array>
+</dict>
+</plist>

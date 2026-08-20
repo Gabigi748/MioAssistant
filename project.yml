@@ -1,0 +1,48 @@
+name: MioAssistant
+options:
+  bundleIdPrefix: com.fish
+  deploymentTarget:
+    iOS: "16.1"
+  xcodeVersion: "16.0"
+settings:
+  base:
+    CODE_SIGN_IDENTITY: ""
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGNING_ALLOWED: "NO"
+targets:
+  MioAssistant:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          - "Info.plist"
+      - path: Models
+      - path: Services
+      - path: Views
+      - path: Utils
+      - path: Resources
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: "小澪"
+        UILaunchScreen:
+          UIColorName: ""
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSFaceIDUsageDescription: "小澪需要使用 Face ID 讓你快速安全地解鎖 App"
+        NSCameraUsageDescription: "小澪需要使用相機來拍攝課表或聊天圖片"
+        NSPhotoLibraryUsageDescription: "小澪需要存取相簿來上傳課表或聊天圖片"
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        UIBackgroundModes:
+          - fetch
+          - remote-notification
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.fish.mioassistant
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "6.0"
+    dependencies: []

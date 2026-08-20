@@ -1,0 +1,158 @@
+name: Build iOS App
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          # Use latest available Xcode on the runner
+          ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1
+          LATEST_XCODE=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
+          echo "Using: $LATEST_XCODE"
+          sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install iOS platform
+        run: |
+          # Try to install iOS runtime; if it fails, list what's available
+          xcodebuild -downloadPlatform iOS 2>&1 || true
+          xcrun simctl list runtimes 2>/dev/null || true
+
+      - name: Generate Xcode project
+        run: |
+          cat > project.yml << 'EOF'
+          name: MioAssistant
+          options:
+            bundleIdPrefix: com.fish
+            deploymentTarget:
+              iOS: "16.1"
+            xcodeVersion: "16.0"
+          settings:
+            base:
+              CODE_SIGN_IDENTITY: ""
+              CODE_SIGNING_REQUIRED: "NO"
+              CODE_SIGNING_ALLOWED: "NO"
+          targets:
+            MioAssistant:
+              type: application
+              platform: iOS
+              sources:
+                - path: App
+                  excludes:
+                    - "Info.plist"
+                - path: Models
+                - path: Services
+                - path: Views
+                - path: Utils
+                - path: Resources
+              info:
+                path: App/Info.plist
+                properties:
+                  CFBundleDisplayName: "小澪"
+                  UILaunchScreen:
+                    UIColorName: ""
+                  UIRequiresFullScreen: true
+                  UISupportedInterfaceOrientations:
+                    - UIInterfaceOrientationPortrait
+                  NSFaceIDUsageDescription: "小澪需要使用 Face ID 讓你快速安全地解鎖 App"
+                  NSCameraUsageDescription: "小澪需要使用相機來拍攝課表或聊天圖片"
+                  NSPhotoLibraryUsageDescription: "小澪需要存取相簿來上傳課表或聊天圖片"
+                  NSAppTransportSecurity:
+                    NSAllowsArbitraryLoads: true
+                  UIBackgroundModes:
+                    - fetch
+                    - remote-notification
+              settings:
+                base:
+                  PRODUCT_BUNDLE_IDENTIFIER: com.fish.mioassistant
+                  MARKETING_VERSION: "1.0.0"
+                  CURRENT_PROJECT_VERSION: "1"
+                  SWIFT_VERSION: "6.0"
+              dependencies: []
+          EOF
+
+          brew install xcodegen
+          xcodegen generate
+
+          echo "=== Verify Info.plist contents ==="
+          cat App/Info.plist | head -50
+
+      - name: Build for iOS Simulator (Debug)
+        continue-on-error: true
+        run: |
+          xcodebuild build \
+            -project MioAssistant.xcodeproj \
+            -scheme MioAssistant \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tail -100 || true
+
+      - name: Archive for iOS (Release)
+        run: |
+          xcodebuild archive \
+            -project MioAssistant.xcodeproj \
+            -scheme MioAssistant \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            -archivePath build/MioAssistant.xcarchive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            ENABLE_PREVIEWS=NO \
+            ASSETCATALOG_COMPILER_SKIP_VALIDATION=YES
+
+      - name: Verify IPA Info.plist
+        if: always()
+        run: |
+          echo "=== Check archived Info.plist ==="
+          if [ -f "build/MioAssistant.xcarchive/Products/Applications/MioAssistant.app/Info.plist" ]; then
+            plutil -p "build/MioAssistant.xcarchive/Products/Applications/MioAssistant.app/Info.plist" | grep -i "faceid\|camera\|background"
+          else
+            echo "No Info.plist found in archive!"
+            find build/MioAssistant.xcarchive -name "Info.plist" 2>/dev/null
+          fi
+
+      - name: Export unsigned IPA
+        run: |
+          mkdir -p build/ipa
+          if [ -d "build/MioAssistant.xcarchive/Products/Applications" ]; then
+            cd build/MioAssistant.xcarchive/Products/Applications
+            mkdir -p Payload
+            cp -r *.app Payload/
+            zip -r ../../../ipa/MioAssistant-unsigned.ipa Payload
+            echo "IPA created successfully!"
+          else
+            echo "Archive failed - no .app found"
+            find build/MioAssistant.xcarchive -type d 2>/dev/null || echo "No archive found"
+            exit 1
+          fi
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MioAssistant-unsigned
+          path: build/ipa/*.ipa
+          if-no-files-found: error
+
+      - name: Upload archive (fallback)
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: MioAssistant-archive
+          path: build/MioAssistant.xcarchive
+          if-no-files-found: warn
