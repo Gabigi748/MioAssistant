@@ -170,7 +170,10 @@ final class ScheduleOCRService: ObservableObject {
 
     /// Convert a period ID to HH:MM time string using Period.all lookup.
     /// Falls back to the raw ID if not found (shouldn't happen with valid data).
-    static func periodIDToTime(_ periodID: String, edge: TimeEdge) -> String {
+    /// `nonisolated` because it's a pure lookup over the static `Period.all`
+    /// table — no actor state — so the nonisolated `SelectableOCRCourse.toCourse`
+    /// can call it under Swift strict concurrency.
+    nonisolated static func periodIDToTime(_ periodID: String, edge: TimeEdge) -> String {
         guard let period = Period.all.first(where: { $0.id == periodID }) else {
             // Fallback: return as-is if it already looks like HH:MM
             return periodID
