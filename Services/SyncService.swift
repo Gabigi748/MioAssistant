@@ -35,7 +35,7 @@ final class SyncService: ObservableObject {
     private let userId: String
 
     /// Hook so `NotificationManager` (Reminders batch) can re-sync scheduled
-    /// local notifications whenever reminder data changes. Set from the app.
+    /// local notifications whenever reminder or course data changes. Set from the app.
     var onRemindersChanged: (([Reminder], [FixedReminder]) -> Void)?
 
     init(api: APIClient = .shared, userId: String = APIClient.defaultSyncUser) {
@@ -73,17 +73,20 @@ final class SyncService: ObservableObject {
         } else {
             courses.append(course)
         }
+        remindersDidChange()
         Task { await save() }
     }
 
     func deleteCourses(at offsets: IndexSet, in filtered: [Course]) {
         let ids = offsets.map { filtered[$0].id }
         courses.removeAll { ids.contains($0.id) }
+        remindersDidChange()
         Task { await save() }
     }
 
     func deleteCourse(id: String) {
         courses.removeAll { $0.id == id }
+        remindersDidChange()
         Task { await save() }
     }
 

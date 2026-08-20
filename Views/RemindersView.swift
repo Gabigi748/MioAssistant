@@ -1,4 +1,6 @@
 import SwiftUI
+import UserNotifications
+import UIKit
 
 /// 提醒 tab — full implementation.
 /// Shows one-shot reminders and fixed weekly reminders.
@@ -11,31 +13,56 @@ struct RemindersView: View {
     @State private var editingFixed: FixedReminder? = nil
     @State private var tapTrigger = 0
     @State private var notificationRequested = false
+    @State private var notificationStatus: UNAuthorizationStatus = .notDetermined
+    @State private var testNotificationSent = false
 
     var body: some View {
         NavigationStack {
             ZStack {
                 Gradients.background.ignoresSafeArea()
 
-                Group {
-                    if !sync.didLoadOnce && sync.status == .loading {
-                        LoadingView(message: "載入提醒中…")
-                    } else if sync.reminders.isEmpty && sync.fixedReminders.isEmpty {
-                        EmptyStateView(
-                            systemImage: "bell.slash",
-                            title: "還沒有提醒",
-                            message: "點右上角 + 新增提醒吧！",
-                            actionTitle: "新增提醒"
-                        ) {
-                            showAddSheet = true
-                        }
-                    } else {
-                        remindersList
+                VStack(spacing: 0) {
+                    // Notification permission banner
+                    if notificationStatus == .denied || notificationStatus == .notDetermined {
+                        notificationBanner
                     }
+
+                    Group {
+                        if !sync.didLoadOnce && sync.status == .loading {
+                            LoadingView(message: "載入提醒中…")
+                        } else if sync.reminders.isEmpty && sync.fixedReminders.isEmpty {
+                            EmptyStateView(
+                                systemImage: "bell.slash",
+                                title: "還沒有提醒",
+                                message: "點右上角 + 新增提醒吧！",
+                                actionTitle: "新增提醒"
+                            ) {
+                                showAddSheet = true
+                            }
+                        } else {
+                            remindersList
+                        }
+                    }
+                    .frame(maxHeight: .infinity)
                 }
             }
             .navigationTitle("提醒")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        tapTrigger += 1
+                        NotificationManager.shared.scheduleTestNotification()
+                        testNotificationSent = true
+                    } label: {
+                        HStack(spacing: Spacing.xs) {
+                            Image(systemName: "bell.badge")
+                                .font(.system(size: 14, weight: .semibold))
+                            Text("測試")
+                                .font(Typography.caption())
+                        }
+                        .foregroundStyle(Theme.violet)
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         tapTrigger += 1
@@ -64,15 +91,70 @@ struct RemindersView: View {
             }
             .mioTapFeedback(trigger: tapTrigger)
             .task {
+                // Check notification status
+                notificationStatus = await NotificationManager.shared.authorizationStatus()
+
                 if !notificationRequested {
                     notificationRequested = true
-                    await NotificationManager.shared.requestAuthorization()
+                    let granted = await NotificationManager.shared.requestAuthorization()
+                    notificationStatus = granted ? .authorized : .denied
                 }
                 if !sync.didLoadOnce {
                     await sync.load()
                 }
             }
+            .alert("測試通知已排程", isPresented: $testNotificationSent) {
+                Button("好") { }
+            } message: {
+                Text("5 秒後會收到一則測試通知\n（請確保 App 在背景或鎖屏）")
+            }
         }
+    }
+
+    // MARK: - Notification Permission Banner
+
+    private var notificationBanner: some View {
+        HStack(spacing: Spacing.md) {
+            Image(systemName: "bell.slash.fill")
+                .font(.system(size: 18))
+                .foregroundStyle(Theme.warning)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(notificationStatus == .denied ? "通知已關閉" : "通知尚未授權")
+                    .font(Typography.subheadline())
+                    .foregroundStyle(Theme.textPrimary)
+                Text(notificationStatus == .denied ? "請到設定中開啟通知權限" : "點擊開啟以接收提醒")
+                    .font(Typography.caption())
+                    .foregroundStyle(Theme.textSecondary)
+            }
+
+            Spacer()
+
+            Button {
+                if notificationStatus == .denied {
+                    // Open system settings
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                } else {
+                    Task {
+                        let granted = await NotificationManager.shared.requestAuthorization()
+                        notificationStatus = granted ? .authorized : .denied
+                    }
+                }
+            } label: {
+                Text(notificationStatus == .denied ? "去設定" : "開啟")
+                    .font(Typography.caption())
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, Spacing.md)
+                    .padding(.vertical, Spacing.sm)
+                    .background(Gradients.accent, in: Capsule(style: .continuous))
+            }
+        }
+        .padding(.horizontal, Spacing.lg)
+        .padding(.vertical, Spacing.md)
+        .background(Theme.warning.opacity(0.1))
     }
 
     // MARK: - List

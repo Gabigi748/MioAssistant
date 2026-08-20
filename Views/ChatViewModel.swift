@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import UIKit
 
 /// ViewModel managing chat state: messages, sending, persistence, and image uploads.
 /// Uses ObservableObject for iOS 16.1+ compatibility.
@@ -20,6 +21,18 @@ final class ChatViewModel: ObservableObject {
 
     /// Counter that increments on each send for haptic feedback trigger.
     @Published var sendTapCount: Int = 0
+
+    /// Whether there’s a pending message that was interrupted by backgrounding.
+    @Published var hasPendingRetry: Bool = false
+
+    // MARK: - Background task tracking
+
+    /// The ID of the message currently being sent (for retry detection).
+    private var pendingMessageID: String? = nil
+    /// The wire messages used for the pending request (for retry).
+    private var pendingWireMessages: [ChatWireMessage]? = nil
+    /// Background task identifier for keeping the request alive.
+    private var backgroundTaskID: UIBackgroundTaskIdentifier = .invalid
 
     // MARK: - Persistence
 
@@ -90,24 +103,85 @@ final class ChatViewModel: ObservableObject {
         // Build wire messages from history (keep recent context)
         let wireMessages = buildWireMessages()
 
+        // Send with background protection
+        await sendChatRequest(wireMessages: wireMessages, userMessageID: userMessage.id)
+    }
+
+    /// Core chat request with background task assertion for protection against app suspension.
+    @MainActor
+    private func sendChatRequest(wireMessages: [ChatWireMessage], userMessageID: String) async {
+        // Begin background task to keep the request alive when app enters background
+        let bgTaskID = UIApplication.shared.beginBackgroundTask(withName: "MioChatRequest") { [weak self] in
+            // Expiration handler: mark as pending retry
+            Task { @MainActor in
+                self?.handleBackgroundExpiration()
+            }
+        }
+        self.backgroundTaskID = bgTaskID
+        self.pendingMessageID = userMessageID
+        self.pendingWireMessages = wireMessages
+        self.hasPendingRetry = false
+
         do {
             let reply = try await APIClient.shared.sendChat(messages: wireMessages)
-            // Typewriter animation: append empty assistant message, then animate fill
+            // Success: append assistant message
             let assistantMessage = ChatMessage(role: .assistant, content: reply)
             messages.append(assistantMessage)
             saveMessages()
             isSending = false
+            pendingMessageID = nil
+            pendingWireMessages = nil
+            hasPendingRetry = false
+            // End background task
+            endBackgroundTask()
             // Start typewriter effect
             await animateTypewriter(text: reply)
         } catch {
             isSending = false
+            pendingMessageID = nil
+            pendingWireMessages = nil
+            hasPendingRetry = false
             errorMessage = "傳送失敗：\(error.localizedDescription)"
-            // Remove user message on failure so user can retry
-            if let lastIndex = messages.lastIndex(where: { $0.id == userMessage.id }) {
-                messages.remove(at: lastIndex)
-                saveMessages()
-            }
+            // Keep user message visible for retry (don't remove it)
+            endBackgroundTask()
         }
+    }
+
+    /// Called when background task expires before completion.
+    @MainActor
+    private func handleBackgroundExpiration() {
+        endBackgroundTask()
+        if isSending {
+            // Mark as needing retry when app returns to foreground
+            isSending = false
+            hasPendingRetry = true
+            errorMessage = "請求被中斷，回到前景後會自動重試"
+        }
+    }
+
+    /// End the background task safely.
+    @MainActor
+    private func endBackgroundTask() {
+        if backgroundTaskID != .invalid {
+            UIApplication.shared.endBackgroundTask(backgroundTaskID)
+            backgroundTaskID = .invalid
+        }
+    }
+
+    /// Retry the last interrupted request when app returns to foreground.
+    @MainActor
+    func retryPendingIfNeeded() async {
+        guard hasPendingRetry,
+              let wireMessages = pendingWireMessages,
+              let messageID = pendingMessageID else {
+            return
+        }
+
+        hasPendingRetry = false
+        errorMessage = nil
+        isSending = true
+
+        await sendChatRequest(wireMessages: wireMessages, userMessageID: messageID)
     }
 
     /// Retry sending after an error — re-sends the last failed input.

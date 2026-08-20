@@ -36,9 +36,6 @@ struct RecommendView: View {
                     }
                 }
             }
-            .refreshable {
-                await vm.refresh()
-            }
             .task {
                 await vm.loadIfNeeded()
             }
@@ -182,6 +179,9 @@ struct RecommendView: View {
             .padding(.horizontal, Spacing.lg)
             .padding(.bottom, Spacing.xxl)
             .animation(.spring(response: 0.4, dampingFraction: 0.8), value: vm.currentVideos.count)
+        }
+        .refreshable {
+            await vm.refresh()
         }
     }
 }

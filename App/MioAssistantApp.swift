@@ -31,25 +31,27 @@ struct MioAssistantApp: App {
                 guard appState.isUnlocked else { return }
 
                 // Rebuild notifications whenever courses/reminders change.
-                sync.onRemindersChanged = { reminders, fixedReminders in
+                let syncService = sync
+                syncService.onRemindersChanged = { reminders, fixedReminders in
                     NotificationManager.shared.syncReminders(
                         reminders: reminders,
                         fixedReminders: fixedReminders,
-                        courses: sync.courses
+                        courses: syncService.courses
                     )
                 }
 
                 // Ask for notification permission, then pull fresh data.
-                await NotificationManager.shared.requestAuthorization()
+                let granted = await NotificationManager.shared.requestAuthorization()
                 await sync.load()
 
-                // Ensure a schedule pass after the initial load (covers the
-                // case where cached data already satisfied the views).
-                NotificationManager.shared.syncReminders(
-                    reminders: sync.reminders,
-                    fixedReminders: sync.fixedReminders,
-                    courses: sync.courses
-                )
+                // Ensure a schedule pass after the initial load (only if permission granted).
+                if granted {
+                    NotificationManager.shared.syncReminders(
+                        reminders: sync.reminders,
+                        fixedReminders: sync.fixedReminders,
+                        courses: sync.courses
+                    )
+                }
             }
         }
     }

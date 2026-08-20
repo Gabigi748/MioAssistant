@@ -5,6 +5,7 @@ import PhotosUI
 struct ChatView: View {
     @StateObject private var viewModel = ChatViewModel()
     @FocusState private var isInputFocused: Bool
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
@@ -42,6 +43,13 @@ struct ChatView: View {
             .navigationBarHidden(true)
             .onTapGesture {
                 isInputFocused = false
+            }
+            .onChange(of: scenePhase) { newPhase in
+                if newPhase == .active {
+                    Task {
+                        await viewModel.retryPendingIfNeeded()
+                    }
+                }
             }
         }
     }
@@ -171,6 +179,19 @@ struct ChatView: View {
                 .lineLimit(2)
 
             Spacer()
+
+            if viewModel.hasPendingRetry {
+                Button {
+                    Task {
+                        await viewModel.retryPendingIfNeeded()
+                    }
+                } label: {
+                    Text("重試")
+                        .font(Typography.caption())
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Theme.accent)
+                }
+            }
 
             Button {
                 viewModel.dismissError()

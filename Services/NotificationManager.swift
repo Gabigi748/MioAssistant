@@ -35,6 +35,28 @@ final class NotificationManager: @unchecked Sendable {
         }
     }
 
+    /// Query the current authorization status.
+    func authorizationStatus() async -> UNAuthorizationStatus {
+        let settings = await center.notificationSettings()
+        return settings.authorizationStatus
+    }
+
+    /// Schedule a test notification that fires in 5 seconds.
+    func scheduleTestNotification() {
+        let content = UNMutableNotificationContent()
+        content.title = "小澪提醒"
+        content.body = "🌸 測試通知成功～通知功能正常運作中！"
+        content.sound = .default
+
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
+        let request = UNNotificationRequest(
+            identifier: "test_\(UUID().uuidString)",
+            content: content,
+            trigger: trigger
+        )
+        center.add(request)
+    }
+
     // MARK: - Sync All Notifications
 
     /// Removes all previously scheduled notifications and rebuilds them from current data.
@@ -68,6 +90,13 @@ final class NotificationManager: @unchecked Sendable {
 
     private func scheduleOneShot(_ reminder: Reminder) {
         guard let dateComponents = dateComponents(from: reminder.date, time: reminder.time) else { return }
+
+        // Skip if the reminder time is already in the past (Taipei TZ)
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = taipeiTZ
+        if let targetDate = cal.date(from: dateComponents), targetDate <= Date() {
+            return
+        }
 
         let content = UNMutableNotificationContent()
         content.title = "小澪提醒"

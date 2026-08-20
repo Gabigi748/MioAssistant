@@ -49,6 +49,12 @@ final class RecommendViewModel: ObservableObject {
 
     func loadRecommendations(for category: RecommendationCategory? = nil) async {
         let cat = category ?? selectedCategory
+
+        // Guard against re-entrancy: if this category is already loading,
+        // don't cancel the in-flight request (that produced the `cancelled`
+        // errors when the list was over-eager to pull-to-refresh).
+        if case .loading = categoryStates[cat] { return }
+
         categoryStates[cat] = .loading
 
         do {

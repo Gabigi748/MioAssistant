@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 // MARK: - ScheduleView
 
@@ -6,12 +7,15 @@ import SwiftUI
 /// 頂部 weekday selector → 當日課程列表 → 新增/編輯/刪除。
 struct ScheduleView: View {
     @EnvironmentObject private var sync: SyncService
+    @StateObject private var ocrService = ScheduleOCRService()
 
     /// 目前選中的星期（0=日…6=六），預設為「今天」。
     @State private var selectedDay: Int = ScheduleView.todayWeekday()
     @State private var editingCourse: Course? = nil
     @State private var showAddSheet = false
     @State private var dayTapCount = 0
+    @State private var showOCRResults = false
+    @State private var ocrPhotoItem: PhotosPickerItem? = nil
 
     var body: some View {
         NavigationStack {
@@ -29,6 +33,21 @@ struct ScheduleView: View {
             }
             .navigationTitle("課表")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    PhotosPicker(
+                        selection: $ocrPhotoItem,
+                        matching: .images,
+                        photoLibrary: .shared()
+                    ) {
+                        HStack(spacing: Spacing.xs) {
+                            Image(systemName: "camera")
+                                .font(.system(size: 14, weight: .semibold))
+                            Text("圖片辨識")
+                                .font(Typography.caption())
+                        }
+                        .foregroundStyle(Theme.violet)
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showAddSheet = true
@@ -37,6 +56,23 @@ struct ScheduleView: View {
                             .font(.system(size: 18, weight: .semibold))
                             .foregroundStyle(Theme.accent2)
                     }
+                }
+            }
+            .onChange(of: ocrPhotoItem) { newItem in
+                guard let newItem else { return }
+                Task {
+                    if let data = try? await newItem.loadTransferable(type: Data.self) {
+                        await ocrService.recognize(imageData: data)
+                        showOCRResults = true
+                    }
+                    ocrPhotoItem = nil
+                }
+            }
+            .sheet(isPresented: $showOCRResults) {
+                ocrService.reset()
+            } content: {
+                ScheduleOCRResultSheet(ocrService: ocrService) { courses in
+                    importCourses(courses)
                 }
             }
             .refreshable {
@@ -190,6 +226,19 @@ struct ScheduleView: View {
             .padding(.horizontal, Spacing.lg)
             .padding(.bottom, Spacing.xxl)
             .animation(.spring(response: 0.4, dampingFraction: 0.8), value: courses)
+        }
+    }
+
+    // MARK: - Import
+
+    /// Import recognized courses, deduplicating by name+day+start.
+    private func importCourses(_ courses: [Course]) {
+        let existingKeys = Set(sync.courses.map { "\($0.name)|\($0.day)|\($0.start)" })
+        for course in courses {
+            let key = "\(course.name)|\(course.day)|\(course.start)"
+            if !existingKeys.contains(key) {
+                sync.upsertCourse(course)
+            }
         }
     }
 

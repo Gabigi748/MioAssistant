@@ -34,14 +34,23 @@ struct ChatWireMessage: Codable {
 }
 
 /// Request body for `/api/gateway/chat`.
+///
+/// `user` maps to the Gateway session key (`openai-user:<user>`), so a distinct
+/// value gives the app its OWN conversation session — separate from QQ / webchat
+/// (which use `ning-assistant`). This keeps app chat history isolated and lets
+/// the assistant know it is NOT talking through the QQ bot (so it won't emit
+/// `[sticker:...]` tags the app can't render).
 struct ChatRequest: Codable {
     let model: String
     let messages: [ChatWireMessage]
     let user: String
 
+    /// The app's dedicated Gateway session identity.
+    static let appUser = "mio-app"
+
     init(messages: [ChatWireMessage],
          model: String = "openclaw:main",
-         user: String = "ning-assistant") {
+         user: String = ChatRequest.appUser) {
         self.model = model
         self.messages = messages
         self.user = user

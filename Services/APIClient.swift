@@ -150,8 +150,9 @@ final class APIClient: @unchecked Sendable {
 
     /// Send the conversation and return the assistant's reply text.
     /// Streaming can be layered on later; this returns the full completion.
-    func sendChat(messages: [ChatWireMessage]) async throws -> String {
-        let payload = ChatRequest(messages: messages)
+    /// - Parameter user: Gateway session identity. Defaults to `ChatRequest.appUser` ("mio-app").
+    func sendChat(messages: [ChatWireMessage], user: String = ChatRequest.appUser) async throws -> String {
+        let payload = ChatRequest(messages: messages, user: user)
         let body = try encoder.encode(payload)
         guard let req = makeRequest(path: "/api/gateway/chat", method: .post, body: body) else {
             throw APIError.invalidURL
