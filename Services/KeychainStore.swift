@@ -63,7 +63,8 @@ struct KeychainStore {
     // MARK: - Convenience
 
     /// True if a login marker has been stored (user previously authenticated).
-    var isLoggedIn: Bool { get(.loginToken) != nil }
+    /// `self.` disambiguates the `get(_:)` method from the `get` accessor keyword.
+    var isLoggedIn: Bool { self.get(.loginToken) != nil }
 
     /// Mark the user as authenticated and remember the password for FaceID unlock.
     func persistLogin(password: String) {
