@@ -3,6 +3,7 @@ import PhotosUI
 
 /// ViewModel managing chat state: messages, sending, persistence, and image uploads.
 /// Uses ObservableObject for iOS 16.1+ compatibility.
+@MainActor
 final class ChatViewModel: ObservableObject {
     // MARK: - Published state
 

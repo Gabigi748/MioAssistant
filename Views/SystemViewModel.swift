@@ -3,6 +3,7 @@ import SwiftUI
 
 /// ViewModel for the System monitoring page.
 /// Manages fetch state, auto-polling, and data formatting.
+@MainActor
 final class SystemViewModel: ObservableObject {
     enum ViewState: Equatable {
         case loading
