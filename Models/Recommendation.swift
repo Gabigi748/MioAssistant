@@ -44,9 +44,11 @@ struct RecommendationVideo: Codable, Identifiable, Hashable {
     let url: String
     let up: String?
     let tag: String?
+    /// B站封面圖網址（完整 https）。可能缺省 → UI fall back 到漸層佔位圖。
+    let pic: String?
 
     enum CodingKeys: String, CodingKey {
-        case title, desc, url, up, tag
+        case title, desc, url, up, tag, pic
     }
 }
 

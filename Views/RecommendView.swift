@@ -266,8 +266,34 @@ private struct VideoCardView: View {
         .buttonStyle(.plain)
     }
 
-    /// Gradient + SF Symbol placeholder since there's no real thumbnail URL.
+    /// AsyncImage cover with gradient + SF Symbol fallback when there's no
+    /// thumbnail URL yet or the image fails to load.
     private var thumbnailPlaceholder: some View {
+        ZStack {
+            gradientFallback
+
+            if let pic = video.pic, !pic.isEmpty, let url = URL(string: pic) {
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                    case .empty:
+                        ProgressView()
+                            .tint(Theme.textSecondary)
+                    case .failure:
+                        gradientFallback
+                    @unknown default:
+                        gradientFallback
+                    }
+                }
+            }
+        }
+    }
+
+    /// Gradient + category glyph, used as placeholder and failure fallback.
+    private var gradientFallback: some View {
         ZStack {
             LinearGradient(
                 colors: [Theme.bg3, Theme.violet.opacity(0.3)],
@@ -374,7 +400,7 @@ private struct HistoryVideoRow: View {
         Button(action: onTap) {
             GlassCard(padding: Spacing.md) {
                 HStack(spacing: Spacing.md) {
-                    // Small icon
+                    // Small thumbnail (cover) with gradient + glyph fallback
                     ZStack {
                         RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
                             .fill(
@@ -384,12 +410,27 @@ private struct HistoryVideoRow: View {
                                     endPoint: .bottomTrailing
                                 )
                             )
-                            .frame(width: 44, height: 44)
 
-                        Image(systemName: category.systemImage)
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(Theme.textSecondary.opacity(0.7))
+                        if let pic = video.pic, !pic.isEmpty, let url = URL(string: pic) {
+                            AsyncImage(url: url) { phase in
+                                if let image = phase.image {
+                                    image.resizable().aspectRatio(contentMode: .fill)
+                                } else if phase.error != nil {
+                                    Image(systemName: category.systemImage)
+                                        .font(.system(size: 16, weight: .medium))
+                                        .foregroundStyle(Theme.textSecondary.opacity(0.7))
+                                } else {
+                                    Color.clear
+                                }
+                            }
+                        } else {
+                            Image(systemName: category.systemImage)
+                                .font(.system(size: 16, weight: .medium))
+                                .foregroundStyle(Theme.textSecondary.opacity(0.7))
+                        }
                     }
+                    .frame(width: 44, height: 44)
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
 
                     VStack(alignment: .leading, spacing: Spacing.xs) {
                         Text(video.title)
