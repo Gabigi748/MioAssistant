@@ -5,9 +5,9 @@ import Foundation
 /// NOTE: `rawValue`/`slug` are kept as the ORIGINAL backend identifiers
 /// (bilibili/endfield/art/arknights) so the API endpoints and data files
 /// don't have to change. Only the user-facing `title`/`systemImage` were
-/// re-themed (2026-08-20): endfield→數碼, arknights→抽象搞笑, art→動物.
+/// re-themed (2026-08-20): bilibili顯示為CS, endfield→數碼, arknights→抽象搞笑, art→動物.
 enum RecommendationCategory: String, CaseIterable, Identifiable {
-    case bilibili   // B站知識
+    case bilibili   // CS（資工/程式/刷題）
     case endfield   // 數碼（3C 開箱）
     case art        // 動物（萌寵）
     case arknights  // 抽象搞笑（鬼畜整活）
@@ -19,7 +19,7 @@ enum RecommendationCategory: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .bilibili: return "B站知識"
+        case .bilibili: return "CS"
         case .endfield: return "數碼"
         case .art: return "動物"
         case .arknights: return "抽象搞笑"
