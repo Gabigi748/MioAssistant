@@ -31,6 +31,10 @@ enum Theme {
     // Surfaces
     static let card = Color.white.opacity(0.06)
     static let cardBorder = Color.white.opacity(0.12)
+    /// Opaque approximation of the frosted-glass panel over the dark gradient.
+    /// Used instead of `.ultraThinMaterial` on cards so scrolling lists don't
+    /// pay a per-frame real-time blur cost (the main source of scroll jank).
+    static let cardSolid = Color(hex: 0x262A44)
 
     // Text
     static let textPrimary = Color.white
@@ -126,16 +130,21 @@ extension View {
         modifier(BackgroundGradientModifier())
     }
 
-    /// Wrap a view in the standard glass card treatment (material + border + radius + shadow).
+    /// Wrap a view in the standard glass card treatment.
+    ///
+    /// NOTE: This deliberately uses an *opaque* fill (`Theme.cardSolid`) rather
+    /// than `.ultraThinMaterial`. Real-time material blur is recomputed every
+    /// frame against the background gradient, which caused heavy scroll jank in
+    /// lists with many cards (e.g. the reminders tab). The opaque colour looks
+    /// nearly identical over the dark gradient but costs nothing to scroll.
     func glassCard(cornerRadius: CGFloat = Radius.card, padding: CGFloat = Spacing.lg) -> some View {
         self
             .padding(padding)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .background(Theme.cardSolid, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .strokeBorder(Theme.cardBorder, lineWidth: 1)
             )
-            .shadow(color: .black.opacity(0.25), radius: 12, x: 0, y: 6)
     }
 
     /// Light haptic tap on `trigger` change. `.sensoryFeedback` is iOS 17+,
