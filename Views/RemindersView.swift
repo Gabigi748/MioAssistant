@@ -210,13 +210,18 @@ struct RemindersView: View {
         }
     }
 
+    /// Cached formatter — building a DateFormatter is expensive and this is
+    /// called in the sort hot path + once per card on every re-render.
+    private static let expiryFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd HH:mm"
+        f.timeZone = TimeZone(identifier: "Asia/Taipei")
+        return f
+    }()
+
     private func isExpired(_ reminder: Reminder) -> Bool {
-        let now = Date()
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd HH:mm"
-        formatter.timeZone = TimeZone(identifier: "Asia/Taipei")
-        guard let target = formatter.date(from: "\(reminder.date) \(reminder.time)") else { return false }
-        return target < now
+        guard let target = Self.expiryFormatter.date(from: "\(reminder.date) \(reminder.time)") else { return false }
+        return target < Date()
     }
 
     // MARK: - Section Header
