@@ -177,7 +177,7 @@ struct RemindersView: View {
 
                 // Fixed reminders section
                 if !sync.fixedReminders.isEmpty {
-                    sectionHeader(title: "固定提醒（每週）", systemImage: "repeat")
+                    sectionHeader(title: "固定提醒", systemImage: "repeat")
                         .padding(.top, sync.reminders.isEmpty ? 0 : Spacing.md)
 
                     ForEach(sync.fixedReminders) { fixed in
@@ -322,7 +322,10 @@ struct RemindersView: View {
                         .foregroundStyle(fixed.on ? Theme.textPrimary : Theme.textSecondary)
                         .lineLimit(1)
                     HStack(spacing: Spacing.sm) {
-                        Label("週\(Weekday.label(for: fixed.day))", systemImage: "calendar")
+                        Label(
+                            fixed.day == -1 ? "每天" : "週\(Weekday.label(for: fixed.day))",
+                            systemImage: "calendar"
+                        )
                         Label(fixed.time, systemImage: "clock")
                     }
                     .font(Typography.caption())
@@ -537,6 +540,31 @@ struct ReminderEditSheet: View {
 
     private var dayPicker: some View {
         HStack(spacing: Spacing.sm) {
+            // "每天" option (day = -1)
+            let everyDaySelected = selectedDay == -1
+            Button {
+                selectedDay = -1
+            } label: {
+                Text("每天")
+                    .font(Typography.callout())
+                    .foregroundStyle(everyDaySelected ? .white : Theme.textSecondary)
+                    .frame(width: 44, height: 36)
+                    .background {
+                        if everyDaySelected {
+                            Capsule().fill(Gradients.accent)
+                        }
+                    }
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(
+                                everyDaySelected ? Color.clear : Theme.cardBorder,
+                                lineWidth: 1
+                            )
+                    )
+            }
+            .buttonStyle(.plain)
+
+            // Weekday options (0-6)
             ForEach(0..<7, id: \.self) { day in
                 let isSelected = selectedDay == day
                 Button {

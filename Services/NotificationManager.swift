@@ -117,18 +117,22 @@ final class NotificationManager: @unchecked Sendable {
     private func scheduleFixed(_ fixed: FixedReminder) {
         guard let (hour, minute) = parseTime(fixed.time) else { return }
 
-        // PWA day: 0=Sunday; iOS weekday: 1=Sunday → +1
-        let iosWeekday = fixed.day + 1
-
         var dc = DateComponents()
         dc.timeZone = taipeiTZ
-        dc.weekday = iosWeekday
         dc.hour = hour
         dc.minute = minute
 
+        // day == -1 → every day (omit weekday so trigger fires daily)
+        // day >= 0  → specific weekday (PWA 0=Sunday; iOS weekday 1=Sunday → +1)
+        if fixed.day >= 0 {
+            dc.weekday = fixed.day + 1
+        }
+
         let content = UNMutableNotificationContent()
         content.title = "小澪提醒"
-        content.body = "📋 \(fixed.name)～每週固定提醒喔！"
+        content.body = fixed.day == -1
+            ? "📋 \(fixed.name)～每天固定提醒喔！"
+            : "📋 \(fixed.name)～每週固定提醒喔！"
         content.sound = .default
 
         let trigger = UNCalendarNotificationTrigger(dateMatching: dc, repeats: true)
