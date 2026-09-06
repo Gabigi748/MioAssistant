@@ -11,6 +11,7 @@ enum RecommendationCategory: String, CaseIterable, Identifiable {
     case endfield   // 數碼（3C 開箱）
     case art        // 動物（萌寵）
     case arknights  // 抽象搞笑（鬼畜整活）
+    case painting   // 繪畫過程（作畫直播/縮時）
 
     var id: String { rawValue }
 
@@ -23,6 +24,7 @@ enum RecommendationCategory: String, CaseIterable, Identifiable {
         case .endfield: return "數碼"
         case .art: return "動物"
         case .arknights: return "抽象搞笑"
+        case .painting: return "繪畫過程"
         }
     }
 
@@ -32,6 +34,7 @@ enum RecommendationCategory: String, CaseIterable, Identifiable {
         case .endfield: return "iphone"
         case .art: return "pawprint.fill"
         case .arknights: return "face.smiling.fill"
+        case .painting: return "paintbrush.fill"
         }
     }
 }
