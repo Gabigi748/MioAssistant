@@ -2,14 +2,14 @@ import SwiftUI
 
 /// Root tab bar (spec §3: native `TabView`, 5 tabs, system handles safe area).
 struct ContentView: View {
-    @State private var selection: Tab = .chat
+    @ObservedObject private var router = AppRouter.shared
 
     enum Tab: Hashable {
         case schedule, reminders, chat, recommend, system
     }
 
     var body: some View {
-        TabView(selection: $selection) {
+        TabView(selection: $router.selectedTab) {
             ScheduleView()
                 .tabItem { Label("課表", systemImage: "calendar") }
                 .tag(Tab.schedule)

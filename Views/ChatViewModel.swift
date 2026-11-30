@@ -43,6 +43,38 @@ final class ChatViewModel: ObservableObject {
 
     init() {
         loadMessages()
+        InboxService.shared.sink = self
+    }
+
+    // MARK: - Server inbox (小澪 proactive messages)
+
+    private var inboxPollTask: Task<Void, Never>? = nil
+
+    /// Insert server-pushed messages as assistant messages (deduped by id).
+    func appendInboxMessages(_ newMessages: [ChatMessage]) {
+        let existing = Set(messages.map(\.id))
+        let toAdd = newMessages.filter { !existing.contains($0.id) }
+        guard !toAdd.isEmpty else { return }
+        messages.append(contentsOf: toAdd)
+        saveMessages()
+    }
+
+    /// Poll the inbox now and then every ~45 s while the chat tab is visible.
+    func startInboxPolling() {
+        InboxService.shared.sink = self
+        guard inboxPollTask == nil else { return }
+        inboxPollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                if self == nil { return }
+                await InboxService.shared.poll()
+                try? await Task.sleep(nanoseconds: InboxService.pollInterval * 1_000_000_000)
+            }
+        }
+    }
+
+    func stopInboxPolling() {
+        inboxPollTask?.cancel()
+        inboxPollTask = nil
     }
 
     // MARK: - Computed

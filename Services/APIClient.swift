@@ -202,6 +202,23 @@ final class APIClient: @unchecked Sendable {
         return try decode(ChatUploadResponse.self, from: data)
     }
 
+    // MARK: - App inbox (/api/app-inbox)
+
+    /// Messages 小澪 pushed from the server with id > `since`.
+    func fetchInbox(since: Int) async throws -> [InboxMessage] {
+        guard let req = makeRequest(path: "/api/app-inbox",
+                                    method: .get,
+                                    query: [URLQueryItem(name: "since", value: String(since))],
+                                    contentType: nil,
+                                    timeout: 20) else {
+            throw APIError.invalidURL
+        }
+        let data = try await perform(req)
+        let response = try decode(InboxResponse.self, from: data)
+        if let error = response.error { throw APIError.noData(error) }
+        return response.messages ?? []
+    }
+
     // MARK: - System stats (/api/system-stats)
 
     func fetchSystemStats() async throws -> SystemStats {

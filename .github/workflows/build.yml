@@ -73,13 +73,15 @@ jobs:
                   NSPhotoLibraryUsageDescription: "小澪需要存取相簿來上傳課表或聊天圖片"
                   NSAppTransportSecurity:
                     NSAllowsArbitraryLoads: true
+                  BGTaskSchedulerPermittedIdentifiers:
+                    - com.fish.mioassistant.inbox-refresh
                   UIBackgroundModes:
                     - fetch
                     - remote-notification
               settings:
                 base:
                   PRODUCT_BUNDLE_IDENTIFIER: com.fish.mioassistant
-                  MARKETING_VERSION: "2.0.0"
+                  MARKETING_VERSION: "2.1.0"
                   CURRENT_PROJECT_VERSION: "1"
                   SWIFT_VERSION: "5.0"
               dependencies: []
@@ -121,7 +123,7 @@ jobs:
         run: |
           echo "=== Check archived Info.plist ==="
           if [ -f "build/MioAssistant.xcarchive/Products/Applications/MioAssistant.app/Info.plist" ]; then
-            plutil -p "build/MioAssistant.xcarchive/Products/Applications/MioAssistant.app/Info.plist" | grep -i "faceid\|camera\|background"
+            plutil -p "build/MioAssistant.xcarchive/Products/Applications/MioAssistant.app/Info.plist" | grep -i "faceid\|camera\|background\|BGTask\|ShortVersion"
           else
             echo "No Info.plist found in archive!"
             find build/MioAssistant.xcarchive -name "Info.plist" 2>/dev/null

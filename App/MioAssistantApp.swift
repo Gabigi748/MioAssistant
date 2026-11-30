@@ -2,6 +2,8 @@ import SwiftUI
 
 @main
 struct MioAssistantApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var appState = AppState()
     @StateObject private var sync = SyncService()
 
@@ -26,6 +28,17 @@ struct MioAssistantApp: App {
             .environmentObject(sync)
             .preferredColorScheme(.dark)
             .tint(Theme.accent)
+            .onChange(of: scenePhase) { phase in
+                switch phase {
+                case .active:
+                    // Catch up on anything 小澪 sent while we were away.
+                    Task { await InboxService.shared.poll() }
+                case .background:
+                    InboxService.scheduleBackgroundRefresh()
+                default:
+                    break
+                }
+            }
             .task(id: appState.isUnlocked) {
                 // Only start syncing / scheduling once the user is unlocked.
                 guard appState.isUnlocked else { return }

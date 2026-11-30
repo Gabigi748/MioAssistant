@@ -46,11 +46,16 @@ struct ChatView: View {
             }
             .onChange(of: scenePhase) { newPhase in
                 if newPhase == .active {
+                    viewModel.startInboxPolling()
                     Task {
                         await viewModel.retryPendingIfNeeded()
                     }
+                } else if newPhase == .background {
+                    viewModel.stopInboxPolling()
                 }
             }
+            .onAppear { viewModel.startInboxPolling() }
+            .onDisappear { viewModel.stopInboxPolling() }
         }
     }
 
