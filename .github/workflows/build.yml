@@ -63,6 +63,8 @@ jobs:
                 path: App/Info.plist
                 properties:
                   CFBundleDisplayName: "小澪"
+                  CFBundleShortVersionString: "$(MARKETING_VERSION)"
+                  CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
                   UILaunchScreen:
                     UIColorName: ""
                   UIRequiresFullScreen: true
